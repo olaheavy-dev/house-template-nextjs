@@ -90,7 +90,7 @@ backend:
   default: >-
     {% if backend_seen is defined %}{{ backend_seen }}{% elif 'fastapi' in base_stacks %}fastapi{% else %}none{% endif %}
   validator: >-
-    {% if not base_stacks %}Apply house-template-base first: .copier-answers.base.yml is missing
+    {% if not base_stacks %}Apply house-template-base first: .copier-answers.base.yml is missing or lists no stacks
     {%- elif 'nextjs' not in base_stacks %}The base answers don't list the nextjs stack: run
     copier update -a .copier-answers.base.yml and add it, so CI, CodeQL and Dependabot cover the frontend
     {%- elif backend == 'fastapi' and 'fastapi' not in base_stacks %}The fastapi backend

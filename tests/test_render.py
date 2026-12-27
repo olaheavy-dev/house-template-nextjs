@@ -410,3 +410,11 @@ def test_the_web_image_is_published_only_with_container_images(render, project, 
         job = yaml.safe_load(workflow.read_text())["jobs"]["web"]
         assert job["uses"] == "./.github/workflows/publish-image.yml"
         assert job["with"] == {"image": "web", "context": "frontend"}
+
+
+@pytest.mark.filterwarnings("ignore:File not found:UserWarning")
+@pytest.mark.parametrize("base", [None, {**BASE_ANSWERS, "stacks": []}])
+def test_the_refusal_without_the_base_names_both_causes(render, project, base):
+    with pytest.raises(Exception, match="Apply house-template-base first: .copier-answers.base.yml "
+                                        "is missing or lists no stacks"):
+        render(project(base=base))
