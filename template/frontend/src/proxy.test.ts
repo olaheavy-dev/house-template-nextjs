@@ -62,8 +62,9 @@ describe("the proxy", () => {
     expect(unstable_doesMiddlewareMatch({ config, url: "/", headers })).toBe(false);
   });
 
-  // Chromium sends only Sec-Purpose when it prefetches a whole document, and may later show that
-  // response as the page, so it needs the policy.
+  // A browser may later show this response as the page, so it needs the policy. In our check,
+  // Chromium 156 sent Sec-Purpose and no purpose header for <link rel="prefetch"> and for
+  // speculation rules, and showed the prefetched response on the click.
   it("runs for a browser's own prefetch of a document (Sec-Purpose)", () => {
     const headers = { "sec-purpose": "prefetch" };
     expect(unstable_doesMiddlewareMatch({ config, url: "/", headers })).toBe(true);

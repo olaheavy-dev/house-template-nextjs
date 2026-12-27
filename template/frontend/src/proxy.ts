@@ -33,8 +33,11 @@ export const config = {
       // Pages only: not the API proxy, build assets or prefetches. Skipping prefetches is what the
       // Next.js guide recommends (https://nextjs.org/docs/app/guides/content-security-policy):
       // next/link prefetches data the app reads, not a document a browser shows, so a policy there
-      // does nothing. A browser's own document prefetch is different: Chromium marks it with
-      // Sec-Purpose, not purpose, so it gets the policy.
+      // does nothing. A browser's own prefetch of a document is different, since the response can
+      // become the page. It is marked with Sec-Purpose
+      // (https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Sec-Purpose), and in
+      // our check Chromium 156 sent that with no purpose header, so it got the policy. A browser
+      // that sends purpose: prefetch for a document would get none.
       source: "/((?!api(?:/|$)|_next/static|_next/image|favicon.ico).*)",
       missing: [
         { type: "header", key: "next-router-prefetch" },
