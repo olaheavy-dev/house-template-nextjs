@@ -57,6 +57,8 @@ _message_after_copy: |
 # drops it and takes the default again (copier/_main.py in 9.19.1; not documented, so a test guards
 # it), and the render of the new version gets the fresh value. A first copy without the base has
 # nothing recorded, so base_stacks is empty and the check below refuses it.
+# Never pass base_stacks or base_container_images with --data, on purpose or by mistake: it overrides
+# them, and where there is no base answers file nothing checks the value, so the refusal is skipped.
 base_stacks:
   type: yaml
   ask: false
