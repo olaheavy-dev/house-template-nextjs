@@ -5,6 +5,10 @@ const PORT = 3100;
 // Set by scripts/e2e-docker.sh (CI, make screenshots-frontend): Chromium in Playwright's Linux
 // image, the one place screenshots are compared, because fonts and rendering differ by machine.
 const BROWSER_SERVER = process.env.PLAYWRIGHT_BROWSER_SERVER;
+// A run starts its own server and never tests one that is already running: another worktree's
+// server, or an old build, would pass or fail for the wrong code. A busy port makes the run fail
+// instead. Set PW_REUSE_SERVER=1 to reuse a server you started on purpose; CI never reuses, even then.
+const REUSE = !CI && process.env.PW_REUSE_SERVER === "1";
 
 // End-to-end tests against the production build, served as the container serves it: the
 // standalone server. `make check` builds first; run them alone with `make e2e-frontend`, or with
@@ -37,7 +41,7 @@ export default defineConfig({
     command: "cp -R .next/static .next/standalone/.next/ && node .next/standalone/server.js",
     url: `http://127.0.0.1:${PORT}`,
     env: { PORT: String(PORT), HOSTNAME: "127.0.0.1", NEXT_TELEMETRY_DISABLED: "1" },
-    reuseExistingServer: !CI,
+    reuseExistingServer: REUSE,
     timeout: 30_000,
   },
 });

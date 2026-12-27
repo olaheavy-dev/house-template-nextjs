@@ -173,6 +173,17 @@ def test_rules_say_how_to_answer_a_real_404(render, backend):
         assert part in note, part
 
 
+@pytest.mark.parametrize("backend", ["fastapi", "none"])
+def test_end_to_end_runs_reuse_a_server_only_when_asked(render, backend):
+    # The behaviour is tested in the project (frontend/playwright.config.test.ts, in `make check`).
+    dst = render(backend=backend)
+    assert (dst / "frontend/playwright.config.test.ts").is_file()
+    owned = (dst / ".github/template-owned/nextjs.txt").read_text().splitlines()
+    assert "frontend/playwright.config.test.ts" in owned
+    rules = (dst / ".claude/rules/nextjs.md").read_text()
+    assert "`PW_REUSE_SERVER=1` reuses" in rules
+
+
 def test_agents_file_holds_nextjs_managed_block():
     # Committed as next dev writes it, so an agent running the dev server leaves the tree clean.
     agents = (TEMPLATE / "frontend/AGENTS.md").read_text()
