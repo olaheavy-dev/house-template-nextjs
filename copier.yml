@@ -39,8 +39,10 @@ _external_data:
   base: .copier-answers.base.yml
 # The project owns its lockfile after the first copy: a template update changes package.json,
 # and `make lock-frontend` brings the lockfile in line. The API types follow the project's own
-# API from then on (`make api-types`).
+# API from then on (`make api-types`). Screenshots show the project's own pages, so an update never
+# replaces one (a deleted one is written again, untracked).
 _skip_if_exists:
+  - frontend/e2e/screenshots/
   - frontend/pnpm-lock.yaml
   - frontend/src/lib/api/schema.d.ts
 _message_after_copy: |

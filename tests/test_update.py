@@ -154,3 +154,28 @@ def test_a_first_copy_without_the_base_is_still_refused(template, tmp_path):
     with pytest.raises(Exception, match="Apply house-template-base first: "
                                         ".copier-answers.base.yml is missing"):
         copy(template, tmp_path / "empty")
+
+
+SHOT = "frontend/e2e/screenshots/pages.spec.ts/home-light.png"
+
+
+def test_an_update_keeps_the_projects_own_screenshots(made):
+    dst = made()
+    ours = b"\x89PNG\r\n\x1a\n\x00 the project's own page"
+    (dst / SHOT).write_bytes(ours)
+    commit(dst, "our screenshot")
+
+    update(dst)
+
+    assert (dst / SHOT).read_bytes() == ours
+    assert SHOT not in status(dst)
+
+
+def test_a_screenshot_the_project_deleted_comes_back_untracked(made):
+    dst = made()
+    git(dst, "rm", "-q", SHOT)
+    git(dst, "commit", "-q", "-m", "drop a page's screenshot")
+
+    update(dst)
+
+    assert f"?? {SHOT}" in status(dst).splitlines()
