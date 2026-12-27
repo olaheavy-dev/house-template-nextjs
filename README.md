@@ -30,6 +30,8 @@ git restore -p                    # put back your own changes; keep the template
 
 After that, `copier update` works again. The layer records what it takes from the base answers in its own answers file (`base_stacks`, `base_container_images`) so that an update can replay an old version; they follow the base's answers on the next update.
 
+If the base answers no longer list the `fastapi` stack and your backend is `fastapi`, the update stops with "The fastapi backend needs the fastapi stack". To drop the backend on purpose, run it with `-d backend=none` (or `openapi`); `none` deletes the proxy, the API clients and `src/lib/auth.ts`, your changes to them included.
+
 An update never replaces a screenshot in `frontend/e2e/screenshots/`: after one that changes how pages look, run `make screenshots-frontend` and check the images. A screenshot you deleted comes back as an untracked file, so delete it again.
 
 ## What it adds

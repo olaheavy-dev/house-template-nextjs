@@ -179,3 +179,25 @@ def test_a_screenshot_the_project_deleted_comes_back_untracked(made):
     update(dst)
 
     assert f"?? {SHOT}" in status(dst).splitlines()
+
+
+def test_an_update_stops_when_the_stored_backend_lost_its_stack(made):
+    dst = made()  # backend fastapi, from the base's stacks
+    change_base(dst, stacks=["nextjs"])
+
+    with pytest.raises(Exception, match="The fastapi backend\\s+needs the fastapi stack"):
+        update(dst)
+
+    assert status(dst) == ""
+    assert (dst / "frontend/src/lib/auth.ts").is_file()
+
+
+def test_the_backend_can_be_dropped_on_purpose(made):
+    dst = made()
+    change_base(dst, stacks=["nextjs"])
+
+    copier.run_update(dst, answers_file=ANSWERS, data={"backend": "none"}, defaults=True,
+                      overwrite=True, unsafe=True, quiet=True, vcs_ref="v1.1.0")
+
+    assert yaml.safe_load((dst / ANSWERS).read_text())["backend"] == "none"
+    assert not (dst / "frontend/src/lib/auth.ts").exists()
