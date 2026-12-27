@@ -163,6 +163,16 @@ def test_rules_file_loads_only_for_frontend_paths(render):
     assert front == {"paths": ["frontend/**"]}
 
 
+@pytest.mark.parametrize("backend", ["fastapi", "none"])
+def test_rules_say_how_to_answer_a_real_404(render, backend):
+    # Under Cache Components a late notFound() answers 200, so the rules point at the proxy.
+    rules = (render(backend=backend) / ".claude/rules/nextjs.md").read_text()
+    note = next(line for line in rules.splitlines() if line.startswith("- A real 404:"))
+    for part in ("streaming starts", "200", "src/proxy.ts", "status: 404",
+                 "content-security-policy"):
+        assert part in note, part
+
+
 def test_agents_file_holds_nextjs_managed_block():
     # Committed as next dev writes it, so an agent running the dev server leaves the tree clean.
     agents = (TEMPLATE / "frontend/AGENTS.md").read_text()
