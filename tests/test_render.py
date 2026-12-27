@@ -178,7 +178,7 @@ def test_rules_say_how_to_answer_a_real_404(render, backend):
     rules = (render(backend=backend) / ".claude/rules/nextjs.md").read_text()
     note = next(line for line in rules.splitlines() if line.startswith("- A real 404:"))
     for part in ("streaming starts", "200", "src/proxy.ts", "status: 404",
-                 "content-security-policy"):
+                 "content-security-policy", "skips prefetches", "never for access control"):
         assert part in note, part
 
 
