@@ -55,8 +55,17 @@ describe("the proxy", () => {
     },
   );
 
-  it("skips prefetches", () => {
-    const headers = { "next-router-prefetch": "1" };
+  it.each([
+    ["next/link's prefetch", { "next-router-prefetch": "1" }],
+    ["a purpose: prefetch request", { purpose: "prefetch" }],
+  ])("skips %s, as the Next.js CSP guide does", (_, headers: Record<string, string>) => {
     expect(unstable_doesMiddlewareMatch({ config, url: "/", headers })).toBe(false);
+  });
+
+  // Chromium sends only Sec-Purpose when it prefetches a whole document, and may later show that
+  // response as the page, so it needs the policy.
+  it("runs for a browser's own prefetch of a document (Sec-Purpose)", () => {
+    const headers = { "sec-purpose": "prefetch" };
+    expect(unstable_doesMiddlewareMatch({ config, url: "/", headers })).toBe(true);
   });
 });
