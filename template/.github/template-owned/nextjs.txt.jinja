@@ -25,7 +25,7 @@ frontend/compose.yaml
 frontend/src/app/health/live/route.ts
 frontend/src/proxy.ts
 frontend/src/proxy.test.ts
-{%- if _external_data.base.container_images %}
+{%- if base_container_images %}
 .github/workflows/publish-web.yml
 {%- endif %}
 {%- if backend != 'none' %}

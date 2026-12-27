@@ -14,6 +14,22 @@ make dev-frontend
 
 The layer reads the project's stacks from `.copier-answers.base.yml` and refuses to apply without the `nextjs` stack. Its one question is the backend: FastAPI (the default when the project has that stack), another API with an OpenAPI schema, or none. The project owns `frontend/pnpm-lock.yaml`, so after an update that changes dependencies, run `make lock-frontend` and commit the lockfile.
 
+## Update a project
+
+```sh
+copier update --trust --defaults -a .copier-answers.nextjs.yml
+```
+
+**From v0.3.0 or older, use `recopy` once.** `copier update` stops there with "Apply house-template-base first": it replays the old version, which cannot do that without the base's answers file ([#35](https://github.com/olaheavy-dev/house-template-nextjs/issues/35)). `copier recopy` keeps your answers but **overwrites your changes to every file the template has, your own pages included**, and brings back files you deleted. So start from a clean tree, then put your changes back before you commit:
+
+```sh
+copier recopy --trust --defaults --overwrite -a .copier-answers.nextjs.yml
+git status && git diff            # what changed, new files included
+git restore -p                    # put back your own changes; keep the template's
+```
+
+After that, `copier update` works again. The layer records what it takes from the base answers in its own answers file (`base_*_seen`) so that an update can replay an old version.
+
 ## What it adds
 
 | Path | What |

@@ -48,6 +48,19 @@ _message_after_copy: |
     1. make install && make check   (needs Node 26 and pnpm 12)
     2. git add -A && git commit -m "chore: add the house-template-nextjs layer"
 
+# What the layer takes from the base answers. `copier update` replays the old version in an empty
+# temporary folder, where external data is missing (https://github.com/copier-org/copier/pull/2187),
+# so the answers file also records each value (*_seen) and the replay falls back to it. A first copy
+# has nothing recorded, so without the base these are empty and the check below refuses it.
+base_stacks:
+  type: yaml
+  when: false
+  default: "{{ _external_data.base.stacks | d(base_stacks_seen | d([])) }}"
+base_container_images:
+  type: bool
+  when: false
+  default: "{{ _external_data.base.container_images | d(base_container_images_seen | d(false)) }}"
+
 backend:
   type: str
   help: >-
@@ -57,10 +70,10 @@ backend:
     FastAPI (house-template-fastapi): fastapi
     Another API with an OpenAPI schema: openapi
     No backend: none
-  default: "{{ 'fastapi' if _external_data.base and 'fastapi' in _external_data.base.stacks else 'none' }}"
+  default: "{{ 'fastapi' if 'fastapi' in base_stacks else 'none' }}"
   validator: >-
-    {% if not _external_data.base %}Apply house-template-base first: .copier-answers.base.yml is missing
-    {%- elif 'nextjs' not in _external_data.base.stacks %}The base answers don't list the nextjs stack: run
+    {% if not base_stacks %}Apply house-template-base first: .copier-answers.base.yml is missing
+    {%- elif 'nextjs' not in base_stacks %}The base answers don't list the nextjs stack: run
     copier update -a .copier-answers.base.yml and add it, so CI, CodeQL and Dependabot cover the frontend
-    {%- elif backend == 'fastapi' and 'fastapi' not in _external_data.base.stacks %}The fastapi backend
+    {%- elif backend == 'fastapi' and 'fastapi' not in base_stacks %}The fastapi backend
     needs the fastapi stack in the base answers{% endif %}
