@@ -1,5 +1,7 @@
 # Owned by house-template-nextjs. Included by the base Makefile; adds the frontend's install and
-# checks to `make install`, `make check` and `make check-fast`. Its own targets end in -frontend,
+# checks to `make install`, `make check`, `make check-quick` (FAST_CHECKS) and `make check-fast`
+# (FAST_CHECKS, then FAST_TESTS; house-template-base lists those from the version that has
+# check-quick, and an older one runs only the quick checks). Its own targets end in -frontend,
 # so they never clash with another layer's (the FastAPI layer has `dev`, `test` and `lock`).
 
 FRONTEND := pnpm --dir frontend
@@ -11,8 +13,9 @@ E2E := $(FRONTEND) $(if $(E2E_DOCKER),e2e:docker,e2e)
 INSTALLS += install-nextjs
 CHECKS += check-nextjs{% if backend == 'fastapi' %} check-api-types{% endif %}
 FAST_CHECKS += check-fast-nextjs
+FAST_TESTS += test-fast-nextjs
 
-.PHONY: install-nextjs check-nextjs check-fast-nextjs lock-frontend dev-frontend test-frontend build-frontend e2e-frontend screenshots-frontend image-frontend up-frontend{% if backend != 'none' %} api-types{% endif %}{% if backend == 'fastapi' %} check-api-types{% endif %}
+.PHONY: install-nextjs check-nextjs check-fast-nextjs test-fast-nextjs lock-frontend dev-frontend test-frontend build-frontend e2e-frontend screenshots-frontend image-frontend up-frontend{% if backend != 'none' %} api-types{% endif %}{% if backend == 'fastapi' %} check-api-types{% endif %}
 
 install-nextjs: ## Install the frontend's dependencies (from frontend/pnpm-lock.yaml; needs Node 26 and pnpm 12) and, without E2E_DOCKER, Playwright's Chromium
 	$(FRONTEND) install --frozen-lockfile
@@ -32,6 +35,18 @@ check-fast-nextjs: ## Frontend: lint, format and types (the quick checks)
 	$(FRONTEND) lint
 	$(FRONTEND) format:check
 	$(FRONTEND) typecheck
+
+# The build and browser tests are skipped only when tools/website_changed.py exits 10 (nothing they
+# read changed, compared with origin/main); any other exit, a crash included, runs them. CI's make
+# check always runs them.
+test-fast-nextjs: ## Frontend: unit tests, then the build and browser tests when the website changed (FAST_E2E=1 or 0 forces them)
+	$(FRONTEND) test
+	@rc=0; python3 tools/website_changed.py || rc=$$?; \
+	if [ "$$rc" -eq 10 ]; then \
+		echo "browser tests skipped: nothing they read changed compared with origin/main (FAST_E2E=1 forces them; CI runs them)"; \
+	else \
+		$(FRONTEND) build && $(E2E); \
+	fi
 
 lock-frontend: ## Update frontend/pnpm-lock.yaml after changing frontend/package.json
 	$(FRONTEND) install --lockfile-only

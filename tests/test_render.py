@@ -19,7 +19,7 @@ def test_layer_renders_the_frontend_and_its_answers(render):
     for path in ("frontend/package.json", "frontend/src/app/page.tsx", "frontend/AGENTS.md",
                  "frontend/src/instrumentation.ts",
                  "mk/nextjs.mk", ".node-version", ".claude/rules/nextjs.md",
-                 ".github/template-owned/nextjs.txt"):
+                 ".github/template-owned/nextjs.txt", "tools/website_changed.py"):
         assert (project / path).is_file(), path
     answers = yaml.safe_load((project / ".copier-answers.nextjs.yml").read_text())
     assert answers["backend"] == "fastapi"  # the base answers list the fastapi stack
@@ -76,6 +76,8 @@ def test_mk_file_adds_its_targets_to_the_base_aggregates(render):
     assert "INSTALLS += install-nextjs" in mk
     assert "CHECKS += check-nextjs" in mk
     assert "FAST_CHECKS += check-fast-nextjs" in mk
+    # A base with no FAST_TESTS list ignores this line, and runs the quick checks only.
+    assert "FAST_TESTS += test-fast-nextjs" in mk
     targets = re.findall(r"^([a-z][a-z0-9-]*):", mk, flags=re.MULTILINE)
     described = re.findall(r"^([a-z][a-z0-9-]*):.*## ", mk, flags=re.MULTILINE)
     assert targets and targets == described
