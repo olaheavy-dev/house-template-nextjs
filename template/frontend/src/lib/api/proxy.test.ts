@@ -224,4 +224,62 @@ describe("the API proxy", () => {
       expect(outcome.response?.status).toBe(502);
     });
   });
+
+  // The timer outlives the headers, so that a body that stops half way still ends.
+  describe("the timer", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    function send(fetch: typeof globalThis.fetch, timeoutMs: number) {
+      return forward(new Request("http://frontend.test/api/v1/me"), ["v1", "me"], {
+        baseUrl: "http://backend.test",
+        credentials: {},
+        fetch,
+        timeoutMs,
+      });
+    }
+
+    it("ends a body that stalls after the headers", async () => {
+      vi.useFakeTimers();
+      // Headers and a first chunk, then nothing: like fetch, it fails the body when aborted.
+      const stalls: typeof fetch = async (_input, init) =>
+        new Response(
+          new ReadableStream({
+            start(body) {
+              body.enqueue(new TextEncoder().encode("half"));
+              init!.signal!.addEventListener("abort", () => body.error(init!.signal!.reason));
+            },
+          }),
+        );
+      const response = await send(stalls, 50);
+      expect(response.status).toBe(200);
+      let failure: unknown;
+      response.text().catch((error) => (failure = error));
+
+      await vi.advanceTimersByTimeAsync(49);
+      expect(failure).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(failure).toMatchObject({ name: "TimeoutError" });
+    });
+
+    it("leaves no timer behind when the call fails", async () => {
+      vi.useFakeTimers();
+      const response = await send(async () => {
+        throw new TypeError("fetch failed");
+      }, 50);
+      expect(response.status).toBe(502);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("never keeps Node running", async () => {
+      const set = vi.spyOn(globalThis, "setTimeout");
+      await send(async () => new Response("{}"), 12_345);
+      const call = set.mock.calls.findIndex(([, delay]) => delay === 12_345);
+      const timer = set.mock.results[call]!.value as NodeJS.Timeout;
+      expect(timer.hasRef()).toBe(false);
+      clearTimeout(timer);
+    });
+  });
 });
