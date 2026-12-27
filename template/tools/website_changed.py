@@ -41,19 +41,20 @@ def touches(names: list[str]) -> bool:
                for name in names for path in PATHS)
 
 
-def website_changed(root: Path, env: Mapping[str, str]) -> bool:
+def skip_reason(root: Path, env: Mapping[str, str]) -> str | None:
+    """Why the browser tests can be skipped, or None to run them."""
     if env.get("FAST_ALL") == "1":
-        return True
+        return None
     forced = env.get("FAST_E2E")
     if forced in ("0", "1"):
-        return forced == "1"
+        return None if forced == "1" else "FAST_E2E=0"
     # git names files from the top of the repository, so PATHS match only when the project is the
     # top. Looked for on disk: a hook's GIT_DIR makes git call the current folder the top.
     if not (root / ".git").exists():
-        return True
+        return None
     base = git(root, "merge-base", "HEAD", "origin/main")
     if base is None:
-        return True
+        return None
     # -z gives raw paths (no quoting of unusual names); --no-renames lists a rename as a delete
     # and an add, so both its old and new paths are seen.
     committed = git(root, "diff", "--name-only", "--no-renames", "-z", base.strip(), "HEAD")
@@ -61,14 +62,20 @@ def website_changed(root: Path, env: Mapping[str, str]) -> bool:
     # file in a new folder.
     status = git(root, "status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all")
     if committed is None or status is None:
-        return True
-    return touches(committed.split("\0")) or touches([e[3:] for e in status.split("\0") if e])
+        return None
+    if touches(committed.split("\0")) or touches([e[3:] for e in status.split("\0") if e]):
+        return None
+    return "nothing they read changed compared with origin/main; FAST_E2E=1 forces them"
 
 
 def main() -> int:
     # The project's own folder: this file is in its tools/.
     root = Path(__file__).resolve().parents[1]
-    return 0 if website_changed(root, os.environ) else SKIP
+    reason = skip_reason(root, os.environ)
+    if reason is None:
+        return 0
+    print(f"browser tests skipped: {reason} (CI runs them)")
+    return SKIP
 
 
 if __name__ == "__main__":

@@ -129,14 +129,26 @@ def test_the_browser_tests_can_be_forced_on_or_off(repo):
     assert answer(repo, FAST_E2E="0", FAST_ALL="1") == CHANGED
 
 
+@pytest.mark.parametrize(("env", "reason"), [
+    ({}, "nothing they read changed compared with origin/main"),
+    ({"FAST_E2E": "0"}, "FAST_E2E=0"),
+])
+def test_a_skip_gives_its_real_reason(repo, env, reason):
+    commit(repo, "frontend/page.tsx" if env else "backend/app.py")
+    run = subprocess.run([sys.executable, "-B", str(repo / "tools" / SCRIPT.name)], cwd=repo,
+                         env={**CLEAN, **env}, capture_output=True, text=True, check=False)
+    assert run.returncode == SKIP
+    assert run.stdout.startswith(f"browser tests skipped: {reason}")
+
+
 # --- The recipe that uses it, run by make with the frontend's commands replaced by echo ------
 
 
-def fast_tests(project: Path) -> str:
+def fast_tests(project: Path, **env: str) -> str:
     return subprocess.run(
         ["make", "-s", "-f", "mk/nextjs.mk", "test-fast-nextjs", "SHELL=bash",
          ".SHELLFLAGS=-eu -o pipefail -c", "FRONTEND=echo", "E2E=echo e2e"],
-        cwd=project, env=CLEAN, capture_output=True, text=True, check=True,
+        cwd=project, env={**CLEAN, **env}, capture_output=True, text=True, check=True,
     ).stdout
 
 
@@ -151,6 +163,9 @@ def test_the_fast_tests_build_and_browser_test_only_a_changed_website(render):
     assert lines[0] == "test"
     assert lines[1].startswith("browser tests skipped:")
     assert len(lines) == 2
+
+    forced = fast_tests(project, FAST_E2E="0").splitlines()
+    assert forced == ["test", "browser tests skipped: FAST_E2E=0 (CI runs them)"]
 
     write(project, "frontend/src/app/new.tsx")
     assert fast_tests(project).splitlines() == ["test", "build", "e2e"]
