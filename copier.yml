@@ -48,18 +48,27 @@ _message_after_copy: |
     1. make install && make check   (needs Node 26 and pnpm 12)
     2. git add -A && git commit -m "chore: add the house-template-nextjs layer"
 
-# What the layer takes from the base answers. `copier update` replays the old version in an empty
-# temporary folder, where external data is missing (https://github.com/copier-org/copier/pull/2187),
-# so the answers file also records each value (*_seen) and the replay falls back to it. A first copy
-# has nothing recorded, so without the base these are empty and the check below refuses it.
+# What the layer takes from the base answers, recorded as its own answers and never asked (`ask:
+# false`). `copier update` replays the old version in an empty temporary folder, where external data
+# is missing (https://github.com/copier-org/copier/pull/2187), and uses the recorded values there.
+# In the project, a recorded value that no longer matches the base fails its validator, so Copier
+# drops it and takes the default again (copier/_main.py in 9.19.1; not documented, so a test guards
+# it), and the render of the new version gets the fresh value. A first copy without the base has
+# nothing recorded, so base_stacks is empty and the check below refuses it.
 base_stacks:
   type: yaml
-  when: false
-  default: "{{ _external_data.base.stacks | d(base_stacks_seen | d([])) }}"
+  ask: false
+  default: "{{ _external_data.base.stacks | d([]) }}"
+  validator: >-
+    {% if _external_data.base and base_stacks != _external_data.base.stacks | d([]) %}base_stacks must
+    match stacks in .copier-answers.base.yml{% endif %}
 base_container_images:
   type: bool
-  when: false
-  default: "{{ _external_data.base.container_images | d(base_container_images_seen | d(false)) }}"
+  ask: false
+  default: "{{ _external_data.base.container_images | d(false) }}"
+  validator: >-
+    {% if _external_data.base and base_container_images != _external_data.base.container_images | d(false) %}
+    base_container_images must match container_images in .copier-answers.base.yml{% endif %}
 
 backend:
   type: str

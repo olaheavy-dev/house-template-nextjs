@@ -96,15 +96,57 @@ def test_an_update_brings_in_the_new_version_and_keeps_the_projects_edits(made, 
     assert "<<<<<<<" not in (dst / "mk/nextjs.mk").read_text()
 
 
-def test_an_update_follows_a_change_in_the_base_answers(made):
-    dst = made(container_images=False)
-    answers = dst / ".copier-answers.base.yml"
-    answers.write_text(yaml.safe_dump({**yaml.safe_load(answers.read_text()),
-                                       "container_images": True}))
-    commit(dst, "publish images")
+WORKFLOW = ".github/workflows/publish-web.yml"
 
-    assert update(dst)["base_container_images_seen"] is True
-    assert (dst / ".github/workflows/publish-web.yml").is_file()
+
+def change_base(dst: Path, **changes: object) -> None:
+    answers = dst / ".copier-answers.base.yml"
+    answers.write_text(yaml.safe_dump({**yaml.safe_load(answers.read_text()), **changes}))
+    commit(dst, "change the base answers")
+
+
+def status(dst: Path) -> str:
+    return subprocess.run(["git", "status", "--porcelain"], cwd=dst, check=True,
+                          capture_output=True, text=True).stdout
+
+
+@pytest.mark.parametrize("images", [(False, True), (True, False)])
+def test_an_update_follows_a_change_in_the_base_answers(made, images):
+    before, after = images
+    dst = made(container_images=before)
+    change_base(dst, container_images=after)
+
+    answers = update(dst)
+
+    # Gone, not left calling a publish-image.yml the base no longer has.
+    assert (dst / WORKFLOW).exists() is after
+    assert (WORKFLOW in (dst / ".github/template-owned/nextjs.txt").read_text()) is after
+    assert answers["base_container_images"] is after
+
+
+@pytest.mark.parametrize("after", [True, False])
+def test_a_second_update_changes_nothing(made, after):
+    dst = made(container_images=True)
+    if not after:
+        change_base(dst, container_images=False)
+    update(dst)
+    commit(dst, "update")
+
+    update(dst)
+
+    assert status(dst) == ""
+
+
+def test_an_update_keeps_an_edit_to_the_publish_workflow(made):
+    dst = made(container_images=True)
+    workflow = dst / WORKFLOW
+    workflow.write_text("# ours\n" + workflow.read_text())
+    commit(dst, "our edit")
+
+    update(dst)
+
+    text = workflow.read_text()
+    assert text.startswith("# ours\n") and text.endswith("# from v1.1.0\n")
 
 
 @pytest.mark.filterwarnings("ignore:File not found:UserWarning")

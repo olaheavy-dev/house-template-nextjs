@@ -28,7 +28,7 @@ git status && git diff            # what changed, new files included
 git restore -p                    # put back your own changes; keep the template's
 ```
 
-After that, `copier update` works again. The layer records what it takes from the base answers in its own answers file (`base_*_seen`) so that an update can replay an old version.
+After that, `copier update` works again. The layer records what it takes from the base answers in its own answers file (`base_stacks`, `base_container_images`) so that an update can replay an old version; they follow the base's answers on the next update.
 
 ## What it adds
 
