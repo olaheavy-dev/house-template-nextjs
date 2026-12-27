@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -36,9 +37,15 @@ def commit(repo: Path, name: str) -> None:
     git(repo, "commit", "-q", "-m", "change")
 
 
-def answer(repo: Path, **env: str) -> int:
-    return subprocess.run([sys.executable, "-B", str(SCRIPT)], cwd=repo, env={**CLEAN, **env},
-                          capture_output=True, check=False).returncode
+def install(project: Path) -> None:
+    (project / "tools").mkdir(parents=True, exist_ok=True)
+    shutil.copy(SCRIPT, project / "tools")
+
+
+def answer(cwd: Path, project: Path | None = None, **env: str) -> int:
+    top = project or (cwd if (cwd / "tools").is_dir() else cwd.parent)
+    return subprocess.run([sys.executable, "-B", str(top / "tools" / SCRIPT.name)], cwd=cwd,
+                          env={**CLEAN, **env}, capture_output=True, check=False).returncode
 
 
 @pytest.fixture
@@ -47,6 +54,7 @@ def repo(tmp_path: Path) -> Path:
     git(tmp_path, "init", "-q", "-b", "main")
     for name in ("backend/app.py", "frontend/page.tsx", "docs/page.md"):
         write(tmp_path, name, "one\n")
+    install(tmp_path)
     git(tmp_path, "add", "-A")
     git(tmp_path, "commit", "-q", "-m", "base")
     git(tmp_path, "update-ref", "refs/remotes/origin/main", "HEAD")
@@ -85,6 +93,22 @@ def test_a_rename_counts_at_both_ends(repo, old, new):
 def test_it_runs_from_a_subfolder(repo):
     commit(repo, "frontend/page.tsx")
     assert answer(repo / "docs") == CHANGED
+
+
+@pytest.mark.parametrize("hook", [False, True])
+def test_a_project_in_a_subfolder_of_a_repository_counts_as_changed(tmp_path, hook):
+    # git names files from the top of the repository, so none would start with "frontend/". A
+    # hook's GIT_DIR makes git take the current folder for the top, so that can't be asked either.
+    project = tmp_path / "app"
+    install(project)
+    write(project, "frontend/page.tsx", "one\n")
+    git(tmp_path, "init", "-q", "-b", "main")
+    git(tmp_path, "add", "-A")
+    git(tmp_path, "commit", "-q", "-m", "base")
+    git(tmp_path, "update-ref", "refs/remotes/origin/main", "HEAD")
+    commit(tmp_path, "app/frontend/page.tsx")
+    env = {"GIT_DIR": str(tmp_path / ".git")} if hook else {}
+    assert answer(project, **env) == CHANGED
 
 
 def test_without_origin_main_it_counts_as_changed(repo):

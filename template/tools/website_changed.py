@@ -6,7 +6,7 @@ such as 1 from a crash, also runs them: running the tests is the safe side.
 
 It compares with the merge base with origin/main, and also counts uncommitted and untracked
 files, with renames counted at both their old and new paths. When origin/main is missing or git
-fails, it says "changed". For a run by hand, FAST_ALL=1 or FAST_E2E=1 forces "changed" and
+fails, or the project is a subfolder of a larger repository, it says "changed". For a run by hand, FAST_ALL=1 or FAST_E2E=1 forces "changed" and
 FAST_E2E=0 forces "not changed" (FAST_ALL wins).
 
 A change outside PATHS, to the backend for example, can still break a browser journey: CI's
@@ -47,6 +47,10 @@ def website_changed(root: Path, env: Mapping[str, str]) -> bool:
     forced = env.get("FAST_E2E")
     if forced in ("0", "1"):
         return forced == "1"
+    # git names files from the top of the repository, so PATHS match only when the project is the
+    # top. Looked for on disk: a hook's GIT_DIR makes git call the current folder the top.
+    if not (root / ".git").exists():
+        return True
     base = git(root, "merge-base", "HEAD", "origin/main")
     if base is None:
         return True
@@ -62,8 +66,8 @@ def website_changed(root: Path, env: Mapping[str, str]) -> bool:
 
 
 def main() -> int:
-    top = git(Path.cwd(), "rev-parse", "--show-toplevel")
-    root = Path(top.strip() if top else ".").resolve()
+    # The project's own folder: this file is in its tools/.
+    root = Path(__file__).resolve().parents[1]
     return 0 if website_changed(root, os.environ) else SKIP
 
 
