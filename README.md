@@ -20,13 +20,25 @@ The layer reads the project's stacks from `.copier-answers.base.yml` and refuses
 copier update --trust --defaults -a .copier-answers.nextjs.yml
 ```
 
-**From v0.3.0 or older, use `recopy` once.** `copier update` stops there with "Apply house-template-base first": it replays the old version, which cannot do that without the base's answers file ([#35](https://github.com/olaheavy-dev/house-template-nextjs/issues/35)). `copier recopy` keeps your answers but **overwrites your changes to every file the template has, your own pages included**, and brings back files you deleted. So start from a clean tree, then put your changes back before you commit:
+**From v0.3.0 or older, use `recopy` once.** `copier update` stops there with "Apply house-template-base first": it replays the old version, which cannot do that without the base's answers file ([#35](https://github.com/olaheavy-dev/house-template-nextjs/issues/35)). `copier recopy` keeps your answers but **overwrites your changes to every file the template has, your own pages included, committed or not**. It does not touch your screenshots or lockfile where they exist.
 
-```sh
-copier recopy --trust --defaults --overwrite -a .copier-answers.nextjs.yml
-git status && git diff            # what changed, new files included
-git restore -p                    # put back your own changes; keep the template's
-```
+1. Start from a clean tree. This must print nothing; if it prints anything, commit it or set it aside with `git stash -u`, because `recopy` overwrites uncommitted edits without asking:
+
+   ```sh
+   git status --porcelain
+   ```
+
+2. Recopy:
+
+   ```sh
+   copier recopy --trust --defaults --overwrite -a .copier-answers.nextjs.yml
+   ```
+
+3. Look at what changed, new (untracked) files included: `git status && git diff`.
+4. Put your own changes back and keep the template's: `git restore -p` for text files. It cannot handle images, so use `git restore <path>` for those.
+5. Delete again any file you had removed before: it comes back as an untracked file.
+6. If you set `container_images` to false in the base since you last applied this layer, delete `.github/workflows/publish-web.yml`: `recopy` leaves it behind.
+7. If the base no longer lists the `fastapi` stack and your backend was `fastapi`, add `-d backend=fastapi` to step 2 to make it stop with a message; without it, this one `recopy` switches to `none` without saying so (the proxy files stay, unused).
 
 After that, `copier update` works again. The layer records what it takes from the base answers in its own answers file (`base_stacks`, `base_container_images`) so that an update can replay an old version; they follow the base's answers on the next update.
 
