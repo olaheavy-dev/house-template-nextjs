@@ -118,6 +118,13 @@ def test_locally_the_end_to_end_tests_use_an_installed_chromium_after_the_build(
     assert check.index("pnpm --dir frontend build") < check.index("pnpm --dir frontend e2e")
 
 
+def test_the_quick_checks_include_the_format_check(render):
+    # Without it a file Prettier would reformat passes every local check and fails only in CI.
+    lines = make_dry_run(render(), "check-fast-nextjs")
+    assert lines == [f"pnpm --dir frontend {script}" for script in
+                     ("lint", "format:check", "typecheck")]
+
+
 @pytest.mark.parametrize("variables", [{"CI": "true"}, {"E2E_DOCKER": "1"}])
 def test_ci_runs_the_end_to_end_tests_in_playwrights_image_with_no_chromium_here(
     render, variables
