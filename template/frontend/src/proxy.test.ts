@@ -55,8 +55,18 @@ describe("the proxy", () => {
     },
   );
 
-  it("skips prefetches", () => {
-    const headers = { "next-router-prefetch": "1" };
+  it.each([
+    ["next/link's prefetch", { "next-router-prefetch": "1" }],
+    ["a purpose: prefetch request", { purpose: "prefetch" }],
+  ])("skips %s, as the Next.js CSP guide does", (_, headers: Record<string, string>) => {
     expect(unstable_doesMiddlewareMatch({ config, url: "/", headers })).toBe(false);
+  });
+
+  // A browser may later show this response as the page, so it needs the policy. In our check,
+  // Chromium 156 sent Sec-Purpose and no purpose header for <link rel="prefetch"> and for
+  // speculation rules, and showed the prefetched response on the click.
+  it("runs for a browser's own prefetch of a document (Sec-Purpose)", () => {
+    const headers = { "sec-purpose": "prefetch" };
+    expect(unstable_doesMiddlewareMatch({ config, url: "/", headers })).toBe(true);
   });
 });

@@ -3,6 +3,7 @@
 # The product's own code in frontend/src is the project's, except these files.
 .node-version
 mk/nextjs.mk
+tools/website_changed.py
 .claude/rules/nextjs.md
 .github/template-owned/nextjs.txt
 frontend/.gitignore
@@ -15,6 +16,7 @@ frontend/vitest.config.ts
 frontend/vitest.setup.ts
 frontend/next.config.test.ts
 frontend/playwright.config.ts
+frontend/playwright.config.test.ts
 frontend/e2e/headers.spec.ts
 frontend/scripts/e2e-docker.sh
 frontend/Dockerfile
@@ -23,7 +25,7 @@ frontend/compose.yaml
 frontend/src/app/health/live/route.ts
 frontend/src/proxy.ts
 frontend/src/proxy.test.ts
-{%- if _external_data.base.container_images %}
+{%- if base_container_images %}
 .github/workflows/publish-web.yml
 {%- endif %}
 {%- if backend != 'none' %}

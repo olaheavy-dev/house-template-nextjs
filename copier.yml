@@ -39,14 +39,40 @@ _external_data:
   base: .copier-answers.base.yml
 # The project owns its lockfile after the first copy: a template update changes package.json,
 # and `make lock-frontend` brings the lockfile in line. The API types follow the project's own
-# API from then on (`make api-types`).
+# API from then on (`make api-types`). Screenshots show the project's own pages, so an update never
+# replaces one (a deleted one is written again, untracked).
 _skip_if_exists:
+  - frontend/e2e/screenshots/
   - frontend/pnpm-lock.yaml
   - frontend/src/lib/api/schema.d.ts
 _message_after_copy: |
   The Next.js layer is in frontend/. Next:
     1. make install && make check   (needs Node 26 and pnpm 12)
     2. git add -A && git commit -m "chore: add the house-template-nextjs layer"
+
+# What the layer takes from the base answers, recorded as its own answers and never asked (`ask:
+# false`). `copier update` replays the old version in an empty temporary folder, where external data
+# is missing (https://github.com/copier-org/copier/pull/2187), and uses the recorded values there.
+# In the project, a recorded value that no longer matches the base fails its validator, so Copier
+# drops it and takes the default again (copier/_main.py in 9.19.1; not documented, so a test guards
+# it), and the render of the new version gets the fresh value. A first copy without the base has
+# nothing recorded, so base_stacks is empty and the check below refuses it.
+# Never pass base_stacks or base_container_images with --data, on purpose or by mistake: it overrides
+# them, and where there is no base answers file nothing checks the value, so the refusal is skipped.
+base_stacks:
+  type: yaml
+  ask: false
+  default: "{{ _external_data.base.stacks | d([]) }}"
+  validator: >-
+    {% if _external_data.base and base_stacks != _external_data.base.stacks | d([]) %}base_stacks must
+    match stacks in .copier-answers.base.yml{% endif %}
+base_container_images:
+  type: bool
+  ask: false
+  default: "{{ _external_data.base.container_images | d(false) }}"
+  validator: >-
+    {% if _external_data.base and base_container_images != _external_data.base.container_images | d(false) %}
+    base_container_images must match container_images in .copier-answers.base.yml{% endif %}
 
 backend:
   type: str
@@ -57,10 +83,15 @@ backend:
     FastAPI (house-template-fastapi): fastapi
     Another API with an OpenAPI schema: openapi
     No backend: none
-  default: "{{ 'fastapi' if _external_data.base and 'fastapi' in _external_data.base.stacks else 'none' }}"
+  # An answer that fails the validator is dropped on update, and `--defaults` takes the default
+  # without a word. backend_seen (written by the answers file) keeps the earlier choice as that
+  # default, which fails the same validator, so the update stops instead of switching to none and
+  # deleting the proxy and sign-in hook.
+  default: >-
+    {% if backend_seen is defined %}{{ backend_seen }}{% elif 'fastapi' in base_stacks %}fastapi{% else %}none{% endif %}
   validator: >-
-    {% if not _external_data.base %}Apply house-template-base first: .copier-answers.base.yml is missing
-    {%- elif 'nextjs' not in _external_data.base.stacks %}The base answers don't list the nextjs stack: run
+    {% if not base_stacks %}Apply house-template-base first: .copier-answers.base.yml is missing or lists no stacks
+    {%- elif 'nextjs' not in base_stacks %}The base answers don't list the nextjs stack: run
     copier update -a .copier-answers.base.yml and add it, so CI, CodeQL and Dependabot cover the frontend
-    {%- elif backend == 'fastapi' and 'fastapi' not in _external_data.base.stacks %}The fastapi backend
+    {%- elif backend == 'fastapi' and 'fastapi' not in base_stacks %}The fastapi backend
     needs the fastapi stack in the base answers{% endif %}

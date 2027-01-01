@@ -28,7 +28,7 @@ beforeAll(async () => {
 });
 
 afterAll(() => {
-  server.closeAllConnections(); // the slow-backend test leaves one open
+  server.closeAllConnections();
   return new Promise<void>((resolve) => server.close(() => resolve()));
 });
 
@@ -160,13 +160,126 @@ describe("the API proxy", () => {
     expect(await response.json()).toMatchObject({ status: 502, title: "Bad Gateway" });
   });
 
-  it("answers 504 when the backend is too slow", async () => {
-    answer = () => {}; // never answers
-    const response = await forward(new Request("http://frontend.test/api/v1/me"), ["v1", "me"], {
-      baseUrl,
-      credentials: {},
-      timeoutMs: 50,
+  // A backend that accepts the call and never answers: it settles only when the signal aborts.
+  const hung: typeof fetch = (_input, init) =>
+    new Promise<Response>((_, reject) => {
+      init!.signal!.addEventListener("abort", () => reject(init!.signal!.reason));
     });
-    expect(response.status).toBe(504);
+
+  // Records, without waiting, whether the call has settled and with what.
+  function trackCall(options: { timeoutMs: number; signal?: AbortSignal }) {
+    const outcome: { settled: boolean; response?: Response } = { settled: false };
+    forward(
+      new Request("http://frontend.test/api/v1/me", { signal: options.signal }),
+      ["v1", "me"],
+      {
+        baseUrl: "http://backend.test",
+        credentials: {},
+        fetch: hung,
+        timeoutMs: options.timeoutMs,
+      },
+    ).then((response) => {
+      outcome.settled = true;
+      outcome.response = response;
+    });
+    return outcome;
+  }
+
+  // Fake timers, so these tests move the clock by hand and never wait on real time.
+  describe("when the backend never answers", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("is still waiting 1 ms before the time is up", async () => {
+      const outcome = trackCall({ timeoutMs: 50 });
+
+      await vi.advanceTimersByTimeAsync(49);
+      expect(outcome.settled).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(outcome.settled).toBe(true);
+    });
+
+    it("answers 504 when the backend is too slow", async () => {
+      const outcome = trackCall({ timeoutMs: 50 });
+
+      await vi.advanceTimersByTimeAsync(50);
+      // Checked now, not awaited: a late timer fails here at once instead of hanging.
+      expect(outcome.settled).toBe(true);
+      expect(outcome.response?.status).toBe(504);
+    });
+
+    it("answers 502, not 504, when the caller cancels", async () => {
+      const controller = new AbortController();
+      const outcome = trackCall({ timeoutMs: 50, signal: controller.signal });
+
+      controller.abort(new DOMException("Cancelled by the caller.", "AbortError"));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(outcome.settled).toBe(true);
+      expect(outcome.response?.status).toBe(502);
+    });
+  });
+
+  // The timer outlives the headers, so that a body that stops half way still ends.
+  describe("the timer", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    function send(fetch: typeof globalThis.fetch, timeoutMs: number) {
+      return forward(new Request("http://frontend.test/api/v1/me"), ["v1", "me"], {
+        baseUrl: "http://backend.test",
+        credentials: {},
+        fetch,
+        timeoutMs,
+      });
+    }
+
+    it("ends a body that stalls after the headers", async () => {
+      vi.useFakeTimers();
+      // Headers and a first chunk, then nothing: like fetch, it fails the body when aborted.
+      const stalls: typeof fetch = async (_input, init) =>
+        new Response(
+          new ReadableStream({
+            start(body) {
+              body.enqueue(new TextEncoder().encode("half"));
+              init!.signal!.addEventListener("abort", () => body.error(init!.signal!.reason));
+            },
+          }),
+        );
+      const response = await send(stalls, 50);
+      expect(response.status).toBe(200);
+      let failure: unknown;
+      response.text().catch((error) => (failure = error));
+
+      await vi.advanceTimersByTimeAsync(49);
+      expect(failure).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(failure).toMatchObject({ name: "TimeoutError" });
+    });
+
+    it("leaves no timer behind when the call fails", async () => {
+      vi.useFakeTimers();
+      const response = await send(async () => {
+        throw new TypeError("fetch failed");
+      }, 50);
+      expect(response.status).toBe(502);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("never keeps Node running", async () => {
+      const set = vi.spyOn(globalThis, "setTimeout");
+      await send(async () => new Response("{}"), 12_345);
+      const call = set.mock.calls.findIndex(([, delay]) => delay === 12_345);
+      const timer = set.mock.results[call]!.value as NodeJS.Timeout;
+      expect(timer.hasRef()).toBe(false);
+      clearTimeout(timer);
+    });
   });
 });

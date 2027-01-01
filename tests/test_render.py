@@ -19,7 +19,7 @@ def test_layer_renders_the_frontend_and_its_answers(render):
     for path in ("frontend/package.json", "frontend/src/app/page.tsx", "frontend/AGENTS.md",
                  "frontend/src/instrumentation.ts",
                  "mk/nextjs.mk", ".node-version", ".claude/rules/nextjs.md",
-                 ".github/template-owned/nextjs.txt"):
+                 ".github/template-owned/nextjs.txt", "tools/website_changed.py"):
         assert (project / path).is_file(), path
     answers = yaml.safe_load((project / ".copier-answers.nextjs.yml").read_text())
     assert answers["backend"] == "fastapi"  # the base answers list the fastapi stack
@@ -76,6 +76,8 @@ def test_mk_file_adds_its_targets_to_the_base_aggregates(render):
     assert "INSTALLS += install-nextjs" in mk
     assert "CHECKS += check-nextjs" in mk
     assert "FAST_CHECKS += check-fast-nextjs" in mk
+    # A base with no FAST_TESTS list ignores this line, and runs the quick checks only.
+    assert "FAST_TESTS += test-fast-nextjs" in mk
     targets = re.findall(r"^([a-z][a-z0-9-]*):", mk, flags=re.MULTILINE)
     described = re.findall(r"^([a-z][a-z0-9-]*):.*## ", mk, flags=re.MULTILINE)
     assert targets and targets == described
@@ -116,6 +118,13 @@ def test_locally_the_end_to_end_tests_use_an_installed_chromium_after_the_build(
     )
     check = make_dry_run(project, "check-nextjs")
     assert check.index("pnpm --dir frontend build") < check.index("pnpm --dir frontend e2e")
+
+
+def test_the_quick_checks_include_the_format_check(render):
+    # Without it a file Prettier would reformat passes every local check and fails only in CI.
+    lines = make_dry_run(render(), "check-fast-nextjs")
+    assert lines == [f"pnpm --dir frontend {script}" for script in
+                     ("lint", "format:check", "typecheck")]
 
 
 @pytest.mark.parametrize("variables", [{"CI": "true"}, {"E2E_DOCKER": "1"}])
@@ -161,6 +170,27 @@ def test_rules_file_loads_only_for_frontend_paths(render):
     rules = (render() / ".claude/rules/nextjs.md").read_text()
     front = yaml.safe_load(rules.split("---")[1])
     assert front == {"paths": ["frontend/**"]}
+
+
+@pytest.mark.parametrize("backend", ["fastapi", "none"])
+def test_rules_say_how_to_answer_a_real_404(render, backend):
+    # Under Cache Components a late notFound() answers 200, so the rules point at the proxy.
+    rules = (render(backend=backend) / ".claude/rules/nextjs.md").read_text()
+    note = next(line for line in rules.splitlines() if line.startswith("- A real 404:"))
+    for part in ("streaming starts", "200", "src/proxy.ts", "status: 404",
+                 "content-security-policy", "skips prefetches", "never for access control"):
+        assert part in note, part
+
+
+@pytest.mark.parametrize("backend", ["fastapi", "none"])
+def test_end_to_end_runs_reuse_a_server_only_when_asked(render, backend):
+    # The behaviour is tested in the project (frontend/playwright.config.test.ts, in `make check`).
+    dst = render(backend=backend)
+    assert (dst / "frontend/playwright.config.test.ts").is_file()
+    owned = (dst / ".github/template-owned/nextjs.txt").read_text().splitlines()
+    assert "frontend/playwright.config.test.ts" in owned
+    rules = (dst / ".claude/rules/nextjs.md").read_text()
+    assert "`PW_REUSE_SERVER=1` reuses" in rules
 
 
 def test_agents_file_holds_nextjs_managed_block():
@@ -380,3 +410,11 @@ def test_the_web_image_is_published_only_with_container_images(render, project, 
         job = yaml.safe_load(workflow.read_text())["jobs"]["web"]
         assert job["uses"] == "./.github/workflows/publish-image.yml"
         assert job["with"] == {"image": "web", "context": "frontend"}
+
+
+@pytest.mark.filterwarnings("ignore:File not found:UserWarning")
+@pytest.mark.parametrize("base", [None, {**BASE_ANSWERS, "stacks": []}])
+def test_the_refusal_without_the_base_names_both_causes(render, project, base):
+    with pytest.raises(Exception, match="Apply house-template-base first: .copier-answers.base.yml "
+                                        "is missing or lists no stacks"):
+        render(project(base=base))
