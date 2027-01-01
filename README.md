@@ -14,6 +14,8 @@ make dev-frontend
 
 The layer reads the project's stacks from `.copier-answers.base.yml` and refuses to apply without the `nextjs` stack. Its one question is the backend: FastAPI (the default when the project has that stack), another API with an OpenAPI schema, or none. The project owns `frontend/pnpm-lock.yaml`, so after an update that changes dependencies, run `make lock-frontend` and commit the lockfile.
 
+The code goes in `frontend/`, or in the `frontend_dir` of the base answers (needs a base version that asks for it), for example `apps/web` in a project with several apps. Choose it before this layer is applied. To move it later, set the folder in the base answers (`copier update --trust -a .copier-answers.base.yml`), then update this layer: it stops before changing anything and prints the `git mv` command. Run that, and update again. Files you edited, and a few others, then get conflict markers: keep your side of `pnpm-lock.yaml`, run `make lock-frontend`, and settle the rest by hand.
+
 ## Update a project
 
 ```sh
@@ -71,6 +73,8 @@ An update never replaces a screenshot in `frontend/e2e/screenshots/`: after one 
 With no backend, the proxy, clients and sign-in hook are left out.
 
 ## Develop the template
+
+`template/` has a link to `template/frontend` whose name is a Jinja expression: it writes the same files to a chosen folder. Edit `template/frontend` only. On Windows, clone with Git's symlink support on (`core.symlinks`), or a chosen folder comes out as a one-line file.
 
 `uv run pytest` renders the layer and checks it, including the tokens' contrast. CI also generates real projects and runs their `make check` on Node 26: base plus this layer with no backend and with an OpenAPI one, and base plus the FastAPI layer plus this layer, where it also calls the backend through the frontend's proxy in production and development. After a new FastAPI layer release, regenerate the starter API types from it (`make api-types` in a generated project, then copy `frontend/src/lib/api/schema.d.ts` to the fastapi-named file in `template/frontend/src/lib/api/`). After changing `template/frontend/package.json`, regenerate the lockfile with pnpm 12 on Node 26 (`pnpm --dir template/frontend install --lockfile-only`).
 

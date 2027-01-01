@@ -1,7 +1,7 @@
 # Owned by house-template-nextjs. Included by the root compose.yaml (house-template-base); `make
 # up-frontend` runs the frontend from its image on http://127.0.0.1:3000, as production would.
 {%- if backend == 'fastapi' %}
-# It starts the backend's services too (backend/compose.yaml) and calls the API inside Compose's
+# It starts the backend's services too ({{ base_backend_dir }}/compose.yaml) and calls the API inside Compose's
 # network. Nobody is signed in: the image is a production build, so DEV_USER doesn't apply.
 {%- endif %}
 

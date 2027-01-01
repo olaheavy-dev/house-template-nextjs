@@ -1,38 +1,38 @@
 # Files owned by house-template-nextjs. A pull request that changes one gets a CI warning
 # (tools/check_template_owned.py): improve the template first, or label it template-candidate.
-# The product's own code in frontend/src is the project's, except these files.
+# The product's own code in {{ base_frontend_dir }}/src is the project's, except these files.
 .node-version
 mk/nextjs.mk
 tools/website_changed.py
 .claude/rules/nextjs.md
 .github/template-owned/nextjs.txt
-frontend/.gitignore
-frontend/CLAUDE.md
-frontend/.npmrc
-frontend/eslint.config.mjs
-frontend/next.config.ts
-frontend/tsconfig.json
-frontend/vitest.config.ts
-frontend/vitest.setup.ts
-frontend/next.config.test.ts
-frontend/playwright.config.ts
-frontend/playwright.config.test.ts
-frontend/e2e/headers.spec.ts
-frontend/scripts/e2e-docker.sh
-frontend/Dockerfile
-frontend/.dockerignore
-frontend/compose.yaml
-frontend/src/app/health/live/route.ts
-frontend/src/proxy.ts
-frontend/src/proxy.test.ts
+{{ base_frontend_dir }}/.gitignore
+{{ base_frontend_dir }}/CLAUDE.md
+{{ base_frontend_dir }}/.npmrc
+{{ base_frontend_dir }}/eslint.config.mjs
+{{ base_frontend_dir }}/next.config.ts
+{{ base_frontend_dir }}/tsconfig.json
+{{ base_frontend_dir }}/vitest.config.ts
+{{ base_frontend_dir }}/vitest.setup.ts
+{{ base_frontend_dir }}/next.config.test.ts
+{{ base_frontend_dir }}/playwright.config.ts
+{{ base_frontend_dir }}/playwright.config.test.ts
+{{ base_frontend_dir }}/e2e/headers.spec.ts
+{{ base_frontend_dir }}/scripts/e2e-docker.sh
+{{ base_frontend_dir }}/Dockerfile
+{{ base_frontend_dir }}/.dockerignore
+{{ base_frontend_dir }}/compose.yaml
+{{ base_frontend_dir }}/src/app/health/live/route.ts
+{{ base_frontend_dir }}/src/proxy.ts
+{{ base_frontend_dir }}/src/proxy.test.ts
 {%- if base_container_images %}
 .github/workflows/publish-web.yml
 {%- endif %}
 {%- if backend != 'none' %}
 # fnmatch globs: [[] is a literal [.
-frontend/src/app/api/[[]...path]/route.ts
-frontend/src/lib/api/proxy.ts
-frontend/src/lib/api/proxy.test.ts
-frontend/src/lib/api/browser.ts
-frontend/src/lib/api/server.ts
+{{ base_frontend_dir }}/src/app/api/[[]...path]/route.ts
+{{ base_frontend_dir }}/src/lib/api/proxy.ts
+{{ base_frontend_dir }}/src/lib/api/proxy.test.ts
+{{ base_frontend_dir }}/src/lib/api/browser.ts
+{{ base_frontend_dir }}/src/lib/api/server.ts
 {%- endif %}
