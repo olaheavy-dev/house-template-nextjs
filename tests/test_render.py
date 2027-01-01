@@ -67,7 +67,7 @@ def test_node_and_pnpm_are_pinned_together():
 def test_lockfile_is_project_owned_after_the_first_copy():
 
     config = yaml.safe_load((TEMPLATE.parent / "copier.yml").read_text())
-    assert "frontend/pnpm-lock.yaml" in config["_skip_if_exists"]
+    assert "{{ base_frontend_dir | d('frontend') }}/pnpm-lock.yaml" in config["_skip_if_exists"]
     assert (TEMPLATE / "frontend/pnpm-lock.yaml").is_file()
 
 
@@ -274,7 +274,7 @@ def test_no_backend_means_no_proxy_types_or_sign_in_hook(render, project):
 
 def test_the_api_types_belong_to_the_project_after_the_first_copy():
     config = yaml.safe_load((TEMPLATE.parent / "copier.yml").read_text())
-    assert "frontend/src/lib/api/schema.d.ts" in config["_skip_if_exists"]
+    assert "{{ base_frontend_dir | d('frontend') }}/src/lib/api/schema.d.ts" in config["_skip_if_exists"]
 
 
 def test_the_env_example_is_committed_and_holds_no_public_variables(render):

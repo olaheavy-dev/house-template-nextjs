@@ -1,4 +1,4 @@
-# Owned by house-template-nextjs. Publishes the web image (frontend/Dockerfile) through base's
+# Owned by house-template-nextjs. Publishes the web image ({{ base_frontend_dir }}/Dockerfile) through base's
 # reusable workflow, which builds it, pushes it by digest to GHCR and attests its provenance and
 # SBOM. Every push to main publishes; deploy the digest this run outputs, never a tag.
 name: Publish web image
@@ -7,7 +7,7 @@ on:
   push:
     branches: [main]
     paths:
-      - frontend/**
+      - {{ base_frontend_dir }}/**
       - .github/workflows/publish-web.yml
       - .github/workflows/publish-image.yml
   workflow_dispatch:
@@ -32,4 +32,4 @@ jobs:
       artifact-metadata: write # storage record for the image
     with:
       image: web
-      context: frontend
+      context: {{ base_frontend_dir }}

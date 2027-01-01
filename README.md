@@ -14,6 +14,8 @@ make dev-frontend
 
 The layer reads the project's stacks from `.copier-answers.base.yml` and refuses to apply without the `nextjs` stack. Its one question is the backend: FastAPI (the default when the project has that stack), another API with an OpenAPI schema, or none. The project owns `frontend/pnpm-lock.yaml`, so after an update that changes dependencies, run `make lock-frontend` and commit the lockfile.
 
+The code goes in `frontend/`, or in the `frontend_dir` of the base answers (needs a base version that asks for it), for example `apps/web` in a project with several apps. Choose it before this layer is applied.
+
 ## Update a project
 
 ```sh
