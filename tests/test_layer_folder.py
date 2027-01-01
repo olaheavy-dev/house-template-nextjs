@@ -14,9 +14,10 @@ from pathlib import Path
 import copier
 import pytest
 import yaml
+from copier.errors import TaskError
 
 from conftest import ROOT, TEMPLATE
-from test_update import commit, copy, git, template, update  # noqa: F401 (template is a fixture)
+from test_update import commit, copy, git, made, template, update  # noqa: F401 (two are fixtures)
 from test_website_changed import CLEAN, SKIP, repo, write  # noqa: F401 (repo is a fixture)
 
 WEB, API = "apps/web", "apps/orders"
@@ -113,3 +114,56 @@ def test_the_browser_tests_follow_the_chosen_folder(repo, changed, code):  # noq
     done = subprocess.run([sys.executable, "-B", "tools/website_changed.py", WEB], cwd=repo, env=CLEAN,
                           capture_output=True, check=False)
     assert done.returncode == code
+
+
+@pytest.fixture
+def edited(made) -> Path:  # noqa: F811
+    """A project with the code in frontend/ and its own edits, whose base answers now say WEB."""
+    dst = made()
+    for name in ("vitest.config.ts", "pnpm-lock.yaml"):
+        path = dst / "frontend" / name
+        path.write_text(path.read_text() + "# ours\n")
+    path = dst / ".copier-answers.base.yml"
+    path.write_text(yaml.safe_dump({**yaml.safe_load(path.read_text()), **FOLDERS}))
+    commit(dst, "edits")
+    return dst
+
+
+@pytest.mark.parametrize("recorded", [True, False], ids=["recorded", "older layer without the answer"])
+def test_an_update_stops_while_the_code_is_in_the_old_folder(edited, capfd, recorded):
+    if not recorded:
+        path = edited / ANSWERS
+        path.write_text("".join(line for line in path.read_text().splitlines(keepends=True)
+                                if "_dir:" not in line))
+        commit(edited, "older answers")
+    before = files(edited)
+
+    with pytest.raises(TaskError):
+        update(edited)
+
+    assert f"mkdir -p apps && git mv frontend {WEB}" in capfd.readouterr().err
+    assert files(edited) == before
+
+
+def test_after_git_mv_the_update_keeps_every_edit(edited):
+    (edited / "apps").mkdir()
+    git(edited, "mv", "frontend", WEB)
+    commit(edited, "move")
+
+    assert update(edited)["base_frontend_dir"] == WEB
+
+    for name in ("vitest.config.ts", "pnpm-lock.yaml"):  # perhaps between conflict markers: never lost
+        assert "# ours\n" in (edited / WEB / name).read_text(), name
+    assert not (edited / "frontend").exists()
+
+
+def test_an_old_project_without_the_answers_updates_in_place(made):  # noqa: F811
+    dst = made()
+    path = dst / ANSWERS
+    path.write_text("".join(line for line in path.read_text().splitlines(keepends=True)
+                            if "_dir:" not in line))
+    commit(dst, "older answers")
+
+    assert update(dst)["base_frontend_dir"] == "frontend"
+
+    assert (dst / "frontend/package.json").is_file()

@@ -50,6 +50,10 @@ _skip_if_exists:
   - "{{ base_frontend_dir | d('frontend') }}/e2e/screenshots/"
   - "{{ base_frontend_dir | d('frontend') }}/pnpm-lock.yaml"
   - "{{ base_frontend_dir | d('frontend') }}/src/lib/api/schema.d.ts"
+# An update that would change the folder stops until the code has been moved (see the script).
+_migrations:
+  - command: ["{{ _copier_python }}", "{{ _copier_conf.src_path }}/migrations/check_moved_folder.py", "{{ _copier_conf.answers_file }}"]
+    when: "{{ _stage == 'before' }}"
 _message_after_copy: |
   The Next.js layer is in {{ base_frontend_dir }}/. Next:
     1. make install && make check   (needs Node 26 and pnpm 12)

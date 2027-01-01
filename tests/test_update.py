@@ -38,6 +38,7 @@ def template(tmp_path: Path) -> Path:
     shutil.copytree(ROOT / "template", repo / "template", symlinks=True,
                     ignore=shutil.ignore_patterns("node_modules", ".next", "__pycache__"))
     shutil.copy(ROOT / "copier.yml", repo / "copier.yml")
+    shutil.copytree(ROOT / "migrations", repo / "migrations")
     git(repo, "init", "-q", "-b", "main")
     commit(repo, "one")
     git(repo, "tag", "v1.0.0")
