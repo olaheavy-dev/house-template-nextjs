@@ -19,6 +19,6 @@ import type { paths } from "./schema";
  */
 export async function serverApi() {
   const baseUrl = process.env.API_BASE_URL;
-  if (!baseUrl) throw new Error("API_BASE_URL is not set: see frontend/.env.example.");
+  if (!baseUrl) throw new Error("API_BASE_URL is not set: see .env.example.");
   return createClient<paths>({ baseUrl, headers: await backendCredentials(await headers()) });
 }

@@ -9,7 +9,9 @@ files, with renames counted at both their old and new paths. When origin/main is
 fails, or the project is a subfolder of a larger repository, it says "changed". For a run by hand, FAST_ALL=1 or FAST_E2E=1 forces "changed" and
 FAST_E2E=0 forces "not changed" (FAST_ALL wins).
 
-A change outside PATHS, to the backend for example, can still break a browser journey: CI's
+The one argument is the website's folder (default: frontend).
+
+A change outside that folder and PATHS, to the backend for example, can still break a browser journey: CI's
 `make check` always runs the browser tests.
 """
 
@@ -22,8 +24,9 @@ from collections.abc import Mapping
 from pathlib import Path
 
 SKIP = 10
-# What the build and the browser tests read. A name ending in "/" is a folder; others are files.
-PATHS = ("frontend/", "schemas/", "mk/", "Makefile", ".node-version")
+# What the build and the browser tests read, besides the website's own folder. A name ending in "/"
+# is a folder; others are files.
+PATHS = ("schemas/", "mk/", "Makefile", ".node-version")
 
 
 def git(root: Path, *args: str) -> str | None:
@@ -36,12 +39,12 @@ def git(root: Path, *args: str) -> str | None:
     return run.stdout if run.returncode == 0 else None
 
 
-def touches(names: list[str]) -> bool:
+def touches(names: list[str], website: str) -> bool:
     return any(name == path or (path.endswith("/") and name.startswith(path))
-               for name in names for path in PATHS)
+               for name in names for path in (f"{website}/", *PATHS))
 
 
-def skip_reason(root: Path, env: Mapping[str, str]) -> str | None:
+def skip_reason(root: Path, env: Mapping[str, str], website: str = "frontend") -> str | None:
     """Why the browser tests can be skipped, or None to run them."""
     if env.get("FAST_ALL") == "1":
         return None
@@ -63,7 +66,8 @@ def skip_reason(root: Path, env: Mapping[str, str]) -> str | None:
     status = git(root, "status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all")
     if committed is None or status is None:
         return None
-    if touches(committed.split("\0")) or touches([e[3:] for e in status.split("\0") if e]):
+    names = committed.split("\0") + [e[3:] for e in status.split("\0") if e]
+    if touches(names, website):
         return None
     return "nothing they read changed compared with origin/main; FAST_E2E=1 forces them"
 
@@ -71,7 +75,7 @@ def skip_reason(root: Path, env: Mapping[str, str]) -> str | None:
 def main() -> int:
     # The project's own folder: this file is in its tools/.
     root = Path(__file__).resolve().parents[1]
-    reason = skip_reason(root, os.environ)
+    reason = skip_reason(root, os.environ, *sys.argv[1:2])
     if reason is None:
         return 0
     print(f"browser tests skipped: {reason} (CI runs them)")
