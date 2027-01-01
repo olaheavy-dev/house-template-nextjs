@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.4.0](https://github.com/olaheavy-dev/house-template-nextjs/compare/v0.3.0...v0.4.0) (2027-01-01)
+
+
+### Features
+
+* follow the base's frontend_dir and backend_dir ([#41](https://github.com/olaheavy-dev/house-template-nextjs/issues/41)) ([abd4750](https://github.com/olaheavy-dev/house-template-nextjs/commit/abd47502120d2abfdff0fa6bf1bf8b31a2dd4e2c))
+* make copier update work and carry Layover's fixes ([#36](https://github.com/olaheavy-dev/house-template-nextjs/issues/36)) ([701d282](https://github.com/olaheavy-dev/house-template-nextjs/commit/701d282edf9725521136aa103028edbc169f7ba1))
+
+
+### Bug Fixes
+
+* **deps:** update packages with known advisories ([#42](https://github.com/olaheavy-dev/house-template-nextjs/issues/42)) ([f0c6128](https://github.com/olaheavy-dev/house-template-nextjs/commit/f0c6128248268e3715ae932ae3c2d3a9baaee14f))
+
 ## [0.3.0](https://github.com/olaheavy-dev/house-template-nextjs/compare/v0.2.0...v0.3.0) (2026-10-27)
 
 
